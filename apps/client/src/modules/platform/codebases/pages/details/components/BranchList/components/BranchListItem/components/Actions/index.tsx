@@ -1,22 +1,25 @@
 import { CodebaseBranchActionsMenu } from "@/modules/platform/codebases/components/CodebaseBranchActionsMenu";
-import { useDataContext } from "@/modules/platform/codebases/pages/details/providers/Data/hooks";
 import { IconButton } from "@mui/material";
 import { EllipsisVertical } from "lucide-react";
 import React from "react";
 import { ActionsProps } from "./types";
+import { usePageSharedDataStore } from "@/modules/platform/codebases/pages/details/store";
+import { useShallow } from "zustand/react/shallow";
 
 export const Actions = ({ codebaseBranch }: ActionsProps) => {
   const buttonRef = React.createRef<HTMLButtonElement>();
   const [anchor, setAnchor] = React.useState<(EventTarget & HTMLButtonElement) | null>(null);
 
-  const {
-    codebaseWatch,
-    codebaseBranches,
-    defaultBranch,
-    codebaseBranchListWatch,
-    reviewPipelineName,
-    buildPipelineName,
-  } = useDataContext();
+  const { codebaseWatch, codebaseBranchListWatch, defaultBranch, reviewPipelineName, buildPipelineName } =
+    usePageSharedDataStore(
+      useShallow((state) => ({
+        codebaseWatch: state.codebaseWatch,
+        codebaseBranchListWatch: state.codebaseBranchListWatch,
+        defaultBranch: state.defaultBranch,
+        reviewPipelineName: state.reviewPipelineName,
+        buildPipelineName: state.buildPipelineName,
+      }))
+    );
 
   const resourcesAreLoaded = codebaseWatch.isFetched && codebaseWatch.data && codebaseBranchListWatch.query.isFetched;
 
@@ -31,7 +34,7 @@ export const Actions = ({ codebaseBranch }: ActionsProps) => {
           data={{
             codebaseBranch,
             codebase: codebaseWatch.data!,
-            codebaseBranches,
+            codebaseBranches: codebaseBranchListWatch.dataArray,
             defaultBranch,
             pipelines: {
               review: reviewPipelineName,

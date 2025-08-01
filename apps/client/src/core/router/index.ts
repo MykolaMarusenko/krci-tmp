@@ -16,7 +16,6 @@ import { routePipelineList } from "@/modules/platform/pipelines/pages/list/route
 import { routePipelineRunList } from "@/modules/platform/pipelineruns/pages/list/route";
 import { routePipelineRunDetails } from "@/modules/platform/pipelineruns/pages/details/route";
 import { routeOverviewDetails } from "@/modules/platform/overview/pages/details/route";
-import { routeStageDetails } from "@/modules/platform/stages/pages/details/route";
 import { routeArgocdConfiguration } from "@/modules/platform/configuration/pages/argocd/route";
 import { routeChatAssistantConfiguration } from "@/modules/platform/configuration/pages/chat-assistant/route";
 import { routeClustersConfiguration } from "@/modules/platform/configuration/pages/clusters/route";
@@ -30,6 +29,7 @@ import { routeNexusConfiguration } from "@/modules/platform/configuration/pages/
 import { routeQuicklinksConfiguration } from "@/modules/platform/configuration/pages/quicklinks/route";
 import { routeRegistryConfiguration } from "@/modules/platform/configuration/pages/registry/route";
 import { routeSonarConfiguration } from "@/modules/platform/configuration/pages/sonar/route";
+import { routeStageDetails } from "@/modules/platform/cdpipelines/pages/stage-details/route";
 
 export const rootRoute = createRootRouteWithContext<MyRouterContext>()({
   component: Root,

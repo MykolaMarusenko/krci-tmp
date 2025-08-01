@@ -1,40 +1,54 @@
 import { QuickLink } from "@/core/components/QuickLink";
-import { quickLinkLabels } from "@/core/k8s/api/groups/KRCI/QuickLink/constants";
+import { quickLinkUiNames } from "@/core/k8s/api/groups/KRCI/QuickLink/constants";
 import { LinkCreationService } from "@/core/services/link-creation";
+import { CDPipelineActionsMenu } from "@/modules/platform/cdpipelines/components/CDPipelineActionsMenu";
 import { routeSonarConfiguration } from "@/modules/platform/configuration/pages/sonar/route";
-import { systemQuickLink } from "@my-project/shared";
 import { Grid } from "@mui/material";
+import { systemQuickLink } from "@my-project/shared";
+import { useShallow } from "zustand/react/shallow";
+import { routeCDPipelineList } from "../../../list/route";
+import { usePageSharedDataStore } from "../../store";
+import { routeCDPipelineDetails } from "../../route";
 
 export const HeaderActions = () => {
+  const { name } = routeCDPipelineDetails.useParams();
+  const { cdPipelineWatch, quickLinksUrlListWatch } = usePageSharedDataStore(
+    useShallow((state) => ({
+      cdPipelineWatch: state.cdPipelineWatch,
+      quickLinksUrlListWatch: state.quickLinksUrlListWatch,
+    }))
+  );
+
+  const cdPipeline = cdPipelineWatch.query.data;
+  const quickLinksURLs = quickLinksUrlListWatch.data?.quickLinkURLs;
+
   return (
     <Grid container alignItems="center" spacing={1}>
       <Grid item>
-        {/* <QuickLink
+        <QuickLink
           name={{
-            label: quickLinkLabels[systemQuickLink.argocd],
+            label: quickLinkUiNames[systemQuickLink.argocd],
             value: systemQuickLink.argocd,
           }}
-          icon={ICONS.ARGOCD}
-          externalLink={LinkCreationService.argocd.createPipelineLink(
-            quickLinksURLs.data?.[systemQuickLink.argocd],
-            name
-          )}
-          configurationRoute={routeSonarConfiguration}
+          externalLink={LinkCreationService.argocd.createPipelineLink(quickLinksURLs?.[systemQuickLink.argocd], name)}
+          configurationRoute={{
+            to: routeSonarConfiguration.to,
+          }}
           isTextButton
-        /> */}
+        />
       </Grid>
       <>
-        {/* <Grid item>
-          <LoadingWrapper isLoading={CDPipeline.isLoading}>
-            <CDPipelineActionsMenu
-              data={{
-                CDPipelineData: CDPipeline.data!,
-              }}
-              backRoute={Router.createRouteURL(routeCDPipelineList.path)}
-              variant="inline"
-            />
-          </LoadingWrapper>
-        </Grid> */}
+        <Grid item>
+          <CDPipelineActionsMenu
+            data={{
+              CDPipeline: cdPipeline!,
+            }}
+            backRoute={{
+              to: routeCDPipelineList.to,
+            }}
+            variant="inline"
+          />
+        </Grid>
       </>
     </Grid>
   );

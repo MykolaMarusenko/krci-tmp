@@ -23,6 +23,7 @@ import { QuickLink } from "@/core/components/QuickLink";
 import { ExternalLink } from "lucide-react";
 import { LinkCreationService } from "@/core/services/link-creation";
 import { LoadingWrapper } from "@/core/components/misc/LoadingWrapper";
+import React from "react";
 
 export const Summary = ({
   codebaseBranch,
@@ -44,7 +45,7 @@ export const Summary = ({
       enabled: !!params.name,
     },
   });
-  const codebase = codebaseWatchQuery.data;
+  const codebase = codebaseWatchQuery.query.data;
 
   const gitServerByCodebaseWatch = useGitServerWatchItem({
     name: codebase?.spec.gitServer,
@@ -63,6 +64,24 @@ export const Summary = ({
   const isKRCIVersioning = checkForKRCIVersioning(codebase?.spec.versioning.type);
 
   const { status: lastPipelineRunStatus, reason: lastPipelineRunReason } = getPipelineRunStatus(latestBuildPipelineRun);
+
+  const gitRepoBranchLink = React.useMemo(() => {
+    const gitProvider = gitServerByCodebaseWatch.query.data?.spec.gitProvider;
+
+    if (!gitProvider || !codebase?.status?.gitWebUrl || !codebaseBranch?.spec.branchName) {
+      return undefined;
+    }
+
+    return LinkCreationService.git.createRepoBranchLink(
+      gitProvider,
+      codebase?.status?.gitWebUrl,
+      codebaseBranch?.spec.branchName
+    );
+  }, [
+    codebase?.status?.gitWebUrl,
+    codebaseBranch?.spec.branchName,
+    gitServerByCodebaseWatch.query.data?.spec.gitProvider,
+  ]);
 
   return (
     <>
@@ -177,11 +196,7 @@ export const Summary = ({
                 enabledText="Open in GIT"
                 name={{ label: "GIT" }}
                 Icon={<ExternalLink size={16} />}
-                externalLink={LinkCreationService.git.createRepoBranchLink(
-                  gitServerByCodebaseWatch.data?.spec.gitProvider,
-                  codebase?.status?.gitWebUrl,
-                  codebaseBranch?.spec.branchName
-                )}
+                externalLink={gitRepoBranchLink}
                 variant="text"
                 isTextButton
               />
@@ -198,7 +213,7 @@ export const Summary = ({
             </Grid>
 
             <Grid item>
-              <LoadingWrapper isLoading={codebaseWatchQuery.isLoading}>
+              <LoadingWrapper isLoading={codebaseWatchQuery.query.isLoading}>
                 <Actions codebaseBranch={codebaseBranch} />
               </LoadingWrapper>
             </Grid>

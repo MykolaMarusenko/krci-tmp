@@ -7,19 +7,29 @@ import { ManageCodebaseBranchDialog } from "@/modules/platform/codebases/dialogs
 import { Grid, Typography } from "@mui/material";
 import { CodebaseBranch } from "@my-project/shared";
 import React from "react";
-import { useDataContext } from "../../providers/Data/hooks";
 import { BranchListActions } from "./components/BranchListActions";
 import { BranchListItem } from "./components/BranchListItem";
+import { usePageSharedDataStore } from "../../store";
+import { useShallow } from "zustand/react/shallow";
 
 export const BranchList = () => {
-  const { codebaseWatch, codebaseBranches, defaultBranch, reviewPipelineName, buildPipelineName } = useDataContext();
+  const { codebaseWatch, codebaseBranchListWatch, defaultBranch, reviewPipelineName, buildPipelineName } =
+    usePageSharedDataStore(
+      useShallow((state) => ({
+        codebaseWatch: state.codebaseWatch,
+        codebaseBranchListWatch: state.codebaseBranchListWatch,
+        defaultBranch: state.defaultBranch,
+        reviewPipelineName: state.reviewPipelineName,
+        buildPipelineName: state.buildPipelineName,
+      }))
+    );
 
   const { setDialog } = useDialogContext();
 
-  const codebase = codebaseWatch.data;
+  const codebase = codebaseWatch?.data;
 
   const [expandedPanel, setExpandedPanel] = React.useState<string | null>(
-    codebaseBranches.length === 1 ? codebaseBranches[0].spec.branchName : null
+    codebaseBranchListWatch?.dataArray.length === 1 ? codebaseBranchListWatch?.dataArray[0].spec.branchName : null
   );
 
   const handleChange = (panel: string) => (_event: React.SyntheticEvent, isExpanded: boolean) => {
@@ -41,9 +51,9 @@ export const BranchList = () => {
         </Grid>
       }
     >
-      {codebaseBranches.length && codebaseWatch.isFetched ? (
+      {codebaseBranchListWatch.dataArray.length ? (
         <>
-          {codebaseBranches.map((codebaseBranch: CodebaseBranch) => {
+          {codebaseBranchListWatch.dataArray.map((codebaseBranch: CodebaseBranch) => {
             const branchId = codebaseBranch.metadata.name;
 
             return (
@@ -62,7 +72,7 @@ export const BranchList = () => {
           missingItemName={"branches"}
           handleClick={() =>
             setDialog(ManageCodebaseBranchDialog, {
-              codebaseBranches: codebaseBranches,
+              codebaseBranches: codebaseBranchListWatch.dataArray,
               codebase: codebase!,
               defaultBranch,
               pipelines: {

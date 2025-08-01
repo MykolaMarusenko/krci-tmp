@@ -1,5 +1,12 @@
-import { Icon } from '@iconify/react';
-import { Autocomplete } from '@mui/lab';
+import { ButtonWithPermission } from "@/core/components/ButtonWithPermission";
+import { useStagePermissions } from "@/core/k8s/api/groups/KRCI/Stage";
+import { useDialogOpener } from "@/core/providers/Dialog/hooks";
+import { Filter } from "@/core/providers/Filter/components/Filter";
+import { useViewModeContext } from "@/core/providers/ViewMode/hooks";
+import { VIEW_MODES } from "@/core/providers/ViewMode/types";
+import { capitalizeFirstLetter } from "@/core/utils/format/capitalizeFirstLetter";
+import { ManageStageDialog } from "@/modules/platform/cdpipelines/dialogs/ManageStage";
+import { Autocomplete } from "@mui/lab";
 import {
   FormControl,
   Grid,
@@ -7,100 +14,101 @@ import {
   InputLabel,
   MenuItem,
   Select,
+  SelectChangeEvent,
   Stack,
   TextField,
   Tooltip,
   useTheme,
-} from '@mui/material';
-import React from 'react';
-import { ButtonWithPermission } from '../../../../components/ButtonWithPermission';
-import { LoadingWrapper } from '../../../../components/LoadingWrapper';
-import { ICONS } from '../../../../icons/iconify-icons-mapping';
-import { APPLICATION_HEALTH_STATUS } from '../../../../k8s/groups/ArgoCD/Application/constants';
-import { useDialogContext } from '../../../../providers/Dialog/hooks';
-import { Filter } from '../../../../providers/Filter/components/Filter';
-import { useViewModeContext } from '../../../../providers/ViewMode/hooks';
-import { VIEW_MODES } from '../../../../providers/ViewMode/types';
-import { FieldEvent } from '../../../../types/forms';
-import { capitalizeFirstLetter } from '../../../../utils/format/capitalizeFirstLetter';
-import { ManageStageDialog } from '../../../../widgets/dialogs/ManageStage';
-import { stagesFilterControlNames } from '../../constants';
-import { usePageFilterContext } from '../../hooks/usePageFilterContext';
-import { useTypedPermissions } from '../../hooks/useTypedPermissions';
-import { useDynamicDataContext } from '../../providers/DynamicData/hooks';
-import { StagesFilterAllControlNames } from '../../types';
+} from "@mui/material";
+import { ApplicationHealthStatus, applicationHealthStatus } from "@my-project/shared";
+import { Plus, Rows2, Rows3 } from "lucide-react";
+import React from "react";
+import { useShallow } from "zustand/react/shallow";
+import { stagesFilterControlNames } from "../../constants";
+import { usePageFilterContext } from "../../hooks/usePageFilterContext";
+import { usePageSharedDataStore } from "../../store";
 
 export const StageListFilter = () => {
   const theme = useTheme();
-  const { CDPipeline, stages, stagesWithApplicationsData } = useDynamicDataContext();
+  const { cdPipelineWatch, stagesWithItsApplicationsWatch } = usePageSharedDataStore(
+    useShallow((state) => ({
+      cdPipelineWatch: state.cdPipelineWatch,
+      stagesWithItsApplicationsWatch: state.stagesWithItsApplicationsWatch,
+    }))
+  );
 
-  const { setDialog } = useDialogContext();
+  const stagePermissions = useStagePermissions();
+
+  const openManageStageDialog = useDialogOpener(ManageStageDialog);
 
   const { filter, setFilterItem } = usePageFilterContext();
 
   const stageSelectOptions = React.useMemo(() => {
-    if (!stages.data) return [];
+    if (!stagesWithItsApplicationsWatch.isSuccess || !stagesWithItsApplicationsWatch.data) return [];
 
-    return stages.data.map((stage) => stage.spec.name);
-  }, [stages]);
+    return stagesWithItsApplicationsWatch.data.stages.map((stage) => stage.spec.name);
+  }, [stagesWithItsApplicationsWatch.isSuccess, stagesWithItsApplicationsWatch.data]);
 
-  const applicationsOptions = React.useMemo(() => {
-    if (!stagesWithApplicationsData.data || !stagesWithApplicationsData.data.length) {
+  const appCodebasesOptions = React.useMemo(() => {
+    if (!stagesWithItsApplicationsWatch.isSuccess || !stagesWithItsApplicationsWatch.data) {
       return [];
     }
 
-    return stagesWithApplicationsData.data?.[0]?.applications.map(
-      (app) => app.application.metadata.name
+    return (
+      stagesWithItsApplicationsWatch.data.stagesWithItsApplications?.[0]?.applications.map(
+        (app) => app.appCodebase.metadata.name
+      ) || []
     );
-  }, [stagesWithApplicationsData]);
+  }, [stagesWithItsApplicationsWatch.isSuccess, stagesWithItsApplicationsWatch.data]);
 
   const handleStagesChange = React.useCallback(
-    (event: React.SyntheticEvent<Element, Event>, values: string[]) => {
+    (_event: React.SyntheticEvent<Element, Event>, values: string[]) => {
       setFilterItem(stagesFilterControlNames.STAGES, values);
     },
     [setFilterItem]
   );
 
   const handleApplicationChange = React.useCallback(
-    (event: React.SyntheticEvent<Element, Event>, values: string[]) => {
+    (_event: React.SyntheticEvent<Element, Event>, values: string[]) => {
       setFilterItem(stagesFilterControlNames.APPLICATION, values);
     },
     [setFilterItem]
   );
 
   const handleHealthChange = React.useCallback(
-    ({ target: { value } }: FieldEvent) => {
+    (event: SelectChangeEvent<ApplicationHealthStatus>) => {
+      const value = event.target.value;
+
       setFilterItem(stagesFilterControlNames.HEALTH, value);
     },
     [setFilterItem]
   );
 
-  const healthOptions = Object.values(APPLICATION_HEALTH_STATUS).map((status) => ({
+  const healthOptions = ["All", ...Object.values(applicationHealthStatus)].map((status) => ({
     label: capitalizeFirstLetter(status),
     value: status,
   }));
 
-  const permissions = useTypedPermissions();
   const { viewMode, handleChangeViewMode } = useViewModeContext();
 
   return (
-    <Grid container spacing={2} alignItems={'center'} justifyContent={'flex-end'}>
+    <Grid container spacing={2} alignItems={"center"} justifyContent={"flex-end"}>
       <Grid item flexGrow={1}>
-        <Filter<StagesFilterAllControlNames>
+        <Filter
           controls={{
             [stagesFilterControlNames.APPLICATION]: {
               gridXs: 3,
               component: (
                 <Autocomplete
                   multiple
-                  options={applicationsOptions}
+                  options={appCodebasesOptions}
                   getOptionLabel={(option) => option}
                   onChange={handleApplicationChange}
                   value={(filter.values.application as string[]) || []}
                   renderInput={(params) => <TextField {...params} label="Applications" />}
                   ChipProps={{
-                    size: 'small',
-                    color: 'primary',
+                    size: "small",
+                    color: "primary",
                   }}
                 />
               ),
@@ -114,12 +122,10 @@ export const StageListFilter = () => {
                   getOptionLabel={(option) => option}
                   onChange={handleStagesChange}
                   value={(filter.values.stages as string[]) || []}
-                  renderInput={(params) => (
-                    <TextField {...params} label="Stages" placeholder="Stages" />
-                  )}
+                  renderInput={(params) => <TextField {...params} label="Stages" placeholder="Stages" />}
                   ChipProps={{
-                    size: 'small',
-                    color: 'primary',
+                    size: "small",
+                    color: "primary",
                   }}
                 />
               ),
@@ -131,13 +137,11 @@ export const StageListFilter = () => {
                   <InputLabel>Health</InputLabel>
                   <Select
                     fullWidth
-                    value={filter.values.health || ''}
+                    value={(filter.values.health || "") as ApplicationHealthStatus}
                     displayEmpty
                     onChange={handleHealthChange}
                     sx={{
-                      color: filter.values.health
-                        ? theme.palette.text.secondary
-                        : theme.palette.text.disabled,
+                      color: filter.values.health ? theme.palette.text.secondary : theme.palette.text.disabled,
                     }}
                   >
                     <MenuItem value="" disabled>
@@ -160,45 +164,43 @@ export const StageListFilter = () => {
         />
       </Grid>
       <Grid item>
-        <Stack direction="row" spacing={0} justifyContent={'flex-end'}>
-          <Tooltip title={'View Less Details'}>
+        <Stack direction="row" spacing={0} justifyContent={"flex-end"}>
+          <Tooltip title={"View Less Details"}>
             <IconButton onClick={() => handleChangeViewMode(VIEW_MODES.COMPACT)} size="large">
-              <Icon
-                icon={ICONS.VIEW_DETAILS_LESS}
-                color={viewMode === VIEW_MODES.COMPACT ? theme.palette.primary.main : 'inherit'}
+              <Rows2
+                color={viewMode === VIEW_MODES.COMPACT ? theme.palette.primary.main : theme.palette.action.active}
+                size={16}
               />
             </IconButton>
           </Tooltip>
-          <Tooltip title={'View More Details'}>
+          <Tooltip title={"View More Details"}>
             <IconButton onClick={() => handleChangeViewMode(VIEW_MODES.DETAILED)} size="large">
-              <Icon
-                icon={ICONS.VIEW_DETAILS_MORE}
-                color={viewMode === VIEW_MODES.DETAILED ? theme.palette.primary.main : 'inherit'}
+              <Rows3
+                color={viewMode === VIEW_MODES.DETAILED ? theme.palette.primary.main : theme.palette.action.active}
+                size={16}
               />
             </IconButton>
           </Tooltip>
         </Stack>
       </Grid>
       <Grid item>
-        <LoadingWrapper isLoading={CDPipeline.isLoading || stages.isLoading}>
-          <ButtonWithPermission
-            ButtonProps={{
-              startIcon: <Icon icon={'heroicons:view-columns-solid'} />,
-              color: 'primary',
-              variant: 'contained',
-              onClick: () => {
-                setDialog(ManageStageDialog, {
-                  CDPipelineData: CDPipeline.data!,
-                  otherStages: stages.data!,
-                });
-              },
-            }}
-            disabled={!permissions.create.Stage.allowed}
-            reason={permissions.create.Stage.reason}
-          >
-            create environment
-          </ButtonWithPermission>
-        </LoadingWrapper>
+        <ButtonWithPermission
+          ButtonProps={{
+            startIcon: <Plus />,
+            color: "primary",
+            variant: "contained",
+            onClick: () => {
+              openManageStageDialog({
+                cdPipeline: cdPipelineWatch.query.data!,
+                otherStages: stagesWithItsApplicationsWatch.data?.stages || [],
+              });
+            },
+          }}
+          allowed={stagePermissions.data.create.allowed}
+          reason={stagePermissions.data.create.reason}
+        >
+          create environment
+        </ButtonWithPermission>
       </Grid>
     </Grid>
   );

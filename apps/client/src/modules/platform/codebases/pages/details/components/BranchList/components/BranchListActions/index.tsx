@@ -3,12 +3,22 @@ import { useCodebasePermissions } from "@/core/k8s/api/groups/KRCI/Codebase";
 import { useDialogContext } from "@/core/providers/Dialog/hooks";
 import { ManageCodebaseBranchDialog } from "@/modules/platform/codebases/dialogs/ManageCodebaseBranch";
 import { Plus } from "lucide-react";
-import { useDataContext } from "../../../../providers/Data/hooks";
+import { useShallow } from "zustand/react/shallow";
+import { usePageSharedDataStore } from "../../../../store";
 
 export const BranchListActions = () => {
   const { setDialog } = useDialogContext();
 
-  const { codebaseWatch, codebaseBranches, defaultBranch, reviewPipelineName, buildPipelineName } = useDataContext();
+  const { codebaseWatch, codebaseBranchListWatch, defaultBranch, reviewPipelineName, buildPipelineName } =
+    usePageSharedDataStore(
+      useShallow((state) => ({
+        codebaseWatch: state.codebaseWatch,
+        codebaseBranchListWatch: state.codebaseBranchListWatch,
+        defaultBranch: state.defaultBranch,
+        reviewPipelineName: state.reviewPipelineName,
+        buildPipelineName: state.buildPipelineName,
+      }))
+    );
 
   const codebase = codebaseWatch.data;
 
@@ -22,7 +32,7 @@ export const BranchListActions = () => {
         variant: "contained",
         onClick: () => {
           setDialog(ManageCodebaseBranchDialog, {
-            codebaseBranches,
+            codebaseBranches: codebaseBranchListWatch.dataArray,
             codebase: codebase!,
             defaultBranch,
             pipelines: {

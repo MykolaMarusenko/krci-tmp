@@ -6,7 +6,7 @@ import {
   pipelineType,
   sortKubeObjectByCreationTimestamp,
 } from "@my-project/shared";
-import { ArrowDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import React from "react";
 import { Details } from "./components/Details";
 import { Summary } from "./components/Summary";
@@ -73,7 +73,7 @@ export const BranchListItem = ({ codebaseBranch, expandedPanel, id, handlePanelC
       <Box sx={{ pb: (t) => t.typography.pxToRem(16) }}>
         <Accordion expanded={expandedPanel === id} onChange={handlePanelChange(id)}>
           <AccordionSummary
-            expandIcon={<ArrowDown size={16} />}
+            expandIcon={<ChevronDown size={16} />}
             sx={{
               padding: (t) => `${t.typography.pxToRem(8)} ${t.typography.pxToRem(24)}`,
               borderBottom: (t) => `1px solid ${alpha(t.palette.common.black, 0.2)}`,

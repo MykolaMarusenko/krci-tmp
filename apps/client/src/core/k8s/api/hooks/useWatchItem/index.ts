@@ -27,7 +27,10 @@ export interface UseWatchItemParams<I extends KubeObjectBase> {
   queryOptions?: OptionalQueryOptions<I>;
 }
 
-export type UseWatchItemResult<I extends KubeObjectBase> = UseQueryResult<I | undefined, RequestError>;
+export type UseWatchItemResult<I extends KubeObjectBase> = {
+  query: UseQueryResult<I | undefined, RequestError>;
+  resourceVersion: string | undefined;
+};
 
 export const useWatchItem = <I extends KubeObjectBase>({
   resourceConfig,
@@ -61,9 +64,14 @@ export const useWatchItem = <I extends KubeObjectBase>({
         name: name!,
       });
 
-      if (!latestResourceVersion.current || latestResourceVersion.current === "0") {
-        latestResourceVersion.current = data.metadata?.resourceVersion ?? "0";
-      }
+      // Always update to the latest resource version from the API response
+      const newResourceVersion = data.metadata?.resourceVersion ?? "0";
+      console.log(`📊 [DEBUG] useWatchItem query completed for ${resourceConfig.pluralName}`, {
+        oldResourceVersion: latestResourceVersion.current,
+        newResourceVersion,
+        name: name!,
+      });
+      latestResourceVersion.current = newResourceVersion;
 
       return data;
     },
@@ -77,9 +85,24 @@ export const useWatchItem = <I extends KubeObjectBase>({
   });
 
   React.useEffect(() => {
+    console.log(`🔄 [DEBUG] useWatchItem effect triggered for ${resourceConfig.pluralName}`, {
+      isFetched: query.isFetched,
+      hasResourceVersion: !!latestResourceVersion.current,
+      resourceVersion: latestResourceVersion.current,
+      hasSubscription: !!subscriptionRef.current,
+      name: name!,
+    });
+
     if (!query.isFetched || !latestResourceVersion.current || subscriptionRef.current) {
       return;
     }
+
+    console.log(`🔗 [DEBUG] Creating useWatchItem subscription for ${resourceConfig.pluralName}`, {
+      resourceVersion: latestResourceVersion.current,
+      clusterName,
+      namespace: _namespace,
+      name: name!,
+    });
 
     subscriptionRef.current = trpc.k8s.watchItem.subscribe(
       {
@@ -107,7 +130,15 @@ export const useWatchItem = <I extends KubeObjectBase>({
             return messageKubeObject;
           });
         },
-        onError: (error: RequestError) => console.error("WebSocket error:", error),
+        onError: (error: RequestError) => {
+          console.error(`❌ [DEBUG] useWatchItem WebSocket error for ${resourceConfig.pluralName}:`, {
+            error,
+            currentResourceVersion: latestResourceVersion.current,
+            clusterName,
+            namespace: _namespace,
+            name: name!,
+          });
+        },
       }
     );
 
@@ -118,13 +149,16 @@ export const useWatchItem = <I extends KubeObjectBase>({
   }, [
     query.isFetched,
     clusterName,
-    namespace,
+    _namespace,
     queryClient,
     name,
     k8sWatchItemQueryCacheKey,
+    // Note: resourceConfig is static, so keeping it is fine but not necessary
     resourceConfig,
-    _namespace,
   ]);
 
-  return query satisfies UseWatchItemResult<I>;
+  return {
+    query,
+    resourceVersion: latestResourceVersion.current ?? undefined,
+  } satisfies UseWatchItemResult<I>;
 };

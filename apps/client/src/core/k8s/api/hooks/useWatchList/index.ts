@@ -55,6 +55,7 @@ export interface UseWatchListResult<I extends KubeObjectBase> {
   dataMap: Map<string, I>;
   dataArray: I[];
   isEmpty: boolean;
+  resourceVersion: string | undefined;
 }
 
 export const useWatchList = <I extends KubeObjectBase>({
@@ -70,7 +71,8 @@ export const useWatchList = <I extends KubeObjectBase>({
 
   const k8sWatchListQueryCacheKey = React.useMemo(
     () => getK8sWatchListQueryCacheKey(clusterName, _namespace, resourceConfig.pluralName, labels),
-    [_namespace, clusterName, labels, resourceConfig.pluralName]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [_namespace, clusterName, resourceConfig.pluralName, labels ? JSON.stringify(labels) : undefined]
   );
 
   const latestResourceVersion = React.useRef<string | null>(null);
@@ -86,9 +88,14 @@ export const useWatchList = <I extends KubeObjectBase>({
         labels,
       });
 
-      if (!latestResourceVersion.current || latestResourceVersion.current === "0") {
-        latestResourceVersion.current = data.metadata?.resourceVersion ?? "0";
-      }
+      // Always update to the latest resource version from the API response
+      const newResourceVersion = data.metadata?.resourceVersion ?? "0";
+      console.log(`📊 [DEBUG] useWatchList query completed for ${resourceConfig.pluralName}`, {
+        oldResourceVersion: latestResourceVersion.current,
+        newResourceVersion,
+        itemCount: data.items.length,
+      });
+      latestResourceVersion.current = newResourceVersion;
 
       const resources = data.items.map((item): [string, I] => {
         return [item.metadata.name!, item as I];
@@ -107,9 +114,23 @@ export const useWatchList = <I extends KubeObjectBase>({
   });
 
   React.useEffect(() => {
+    console.log(`🔄 [DEBUG] useWatchList effect triggered for ${resourceConfig.pluralName}`, {
+      isFetched: query.isFetched,
+      hasResourceVersion: !!latestResourceVersion.current,
+      resourceVersion: latestResourceVersion.current,
+      hasSubscription: !!subscriptionRef.current,
+    });
+
     if (!query.isFetched || !latestResourceVersion.current || subscriptionRef.current) {
       return;
     }
+
+    console.log(`🔗 [DEBUG] Creating useWatchList subscription for ${resourceConfig.pluralName}`, {
+      resourceVersion: latestResourceVersion.current,
+      clusterName,
+      namespace: _namespace,
+      labels: JSON.stringify(labels),
+    });
 
     subscriptionRef.current = trpc.k8s.watchList.subscribe(
       {
@@ -122,6 +143,7 @@ export const useWatchList = <I extends KubeObjectBase>({
       {
         onData: (value: { type: string; data?: KubeObjectBase }) => {
           const event = value as StreamEvent<I>;
+
           if (!event.data?.metadata?.name) return;
 
           queryClient.setQueryData<CustomKubeObjectList<I>>(k8sWatchListQueryCacheKey, (prevData) => {
@@ -169,7 +191,15 @@ export const useWatchList = <I extends KubeObjectBase>({
             };
           });
         },
-        onError: (error: RequestError) => console.error("WebSocket error:", error),
+        onError: (error: RequestError) => {
+          console.error(`❌ [DEBUG] useWatchList WebSocket error for ${resourceConfig.pluralName}:`, {
+            error,
+            currentResourceVersion: latestResourceVersion.current,
+            clusterName,
+            namespace: _namespace,
+            labels: JSON.stringify(labels),
+          });
+        },
       }
     );
 
@@ -177,16 +207,8 @@ export const useWatchList = <I extends KubeObjectBase>({
       subscriptionRef.current?.unsubscribe();
       subscriptionRef.current = null;
     };
-  }, [
-    query.isFetched,
-    clusterName,
-    namespace,
-    queryClient,
-    k8sWatchListQueryCacheKey,
-    resourceConfig,
-    labels,
-    _namespace,
-  ]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query.isFetched, clusterName, _namespace, queryClient, k8sWatchListQueryCacheKey]);
 
   const safeData = query.data || (k8sListInitialData as CustomKubeObjectList<I>);
 
@@ -200,5 +222,6 @@ export const useWatchList = <I extends KubeObjectBase>({
     dataMap: safeData.items,
     dataArray,
     isEmpty: safeData.items.size === 0,
+    resourceVersion: latestResourceVersion.current ?? undefined,
   } satisfies UseWatchListResult<I>;
 };

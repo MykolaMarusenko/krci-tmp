@@ -5,7 +5,6 @@ import React from "react";
 import { ErrorContent } from "@/core/components/ErrorContent";
 import { routeComponentList } from "../list/route";
 import { LoadingWrapper } from "@/core/components/misc/LoadingWrapper";
-import { ResourcesSVGSprite } from "@/core/k8s/icons/sprites/Resources";
 import { Tabs } from "@/core/providers/Tabs/components/Tabs";
 import { PageWrapper } from "@/core/components/PageWrapper";
 import { QuickLink } from "@/core/components/QuickLink";
@@ -16,11 +15,13 @@ import { Stack } from "@mui/material";
 import { LearnMoreLink } from "@/core/components/LearnMoreLink";
 import { Section } from "@/core/components/Section";
 import { LinkCreationService } from "@/core/services/link-creation";
-import { quickLinkLabels } from "@/core/k8s/api/groups/KRCI/QuickLink/constants";
+import { quickLinkUiNames } from "@/core/k8s/api/groups/KRCI/QuickLink/constants";
 import { CodebaseActionsMenu } from "../../components/CodebaseActionsMenu";
-import { useDataContext } from "./providers/Data/hooks";
 import { useParams } from "@tanstack/react-router";
 import { routeComponentDetails } from "./route";
+import { usePageSharedDataStore } from "./store";
+import { useShallow } from "zustand/react/shallow";
+import { K8sRelatedIconsSVGSprite } from "@/core/components/sprites/K8sRelatedIconsSVGSprite";
 
 const docLinkByCodebaseType = (type: CodebaseType | undefined) => {
   switch (type) {
@@ -43,36 +44,41 @@ export default function CodebaseDetailsPageContent() {
     from: routeComponentDetails.id,
   });
 
-  const { codebaseWatch, quickLinkListWatch } = useDataContext();
+  const { codebaseWatch, quickLinkListWatch } = usePageSharedDataStore(
+    useShallow((state) => ({
+      codebaseWatch: state.codebaseWatch,
+      quickLinkListWatch: state.quickLinkListWatch,
+    }))
+  );
 
-  const codebase = codebaseWatch.data;
+  const codebase = codebaseWatch.query.data;
   const quickLinkList = quickLinkListWatch.dataArray;
-  const quickLinksURLs = getQuickLinkURLsFromList(quickLinkList);
+  const quickLinksURLs = getQuickLinkURLsFromList(quickLinkList || []);
 
   const tabs = usePageTabs();
 
   const { activeTab, handleChangeTab } = useTabsContext();
 
-  const codebaseIsLoaded = codebaseWatch.isFetched && !codebaseWatch.error;
+  const codebaseIsLoaded = codebaseWatch.query.isFetched && !codebaseWatch.query.error;
 
   const renderPageContent = React.useCallback(() => {
-    if (codebaseWatch.error) {
-      return <ErrorContent error={codebaseWatch.error} />;
+    if (codebaseWatch.query.error) {
+      return <ErrorContent error={codebaseWatch.query.error} />;
     }
 
     return (
-      <LoadingWrapper isLoading={codebaseWatch.isLoading}>
-        <ResourcesSVGSprite />
+      <LoadingWrapper isLoading={codebaseWatch.query.isLoading || false}>
+        <K8sRelatedIconsSVGSprite />
         <Tabs tabs={tabs} activeTabIdx={activeTab} handleChangeTab={handleChangeTab} />
       </LoadingWrapper>
     );
-  }, [activeTab, codebaseWatch.error, codebaseWatch.isLoading, handleChangeTab, tabs]);
+  }, [activeTab, codebaseWatch.query.error, codebaseWatch.query.isLoading, handleChangeTab, tabs]);
 
   return (
     <PageWrapper
       breadcrumbs={[
         {
-          label: "codebases",
+          label: "Components",
           route: {
             to: routeComponentList.fullPath,
           },
@@ -97,7 +103,7 @@ export default function CodebaseDetailsPageContent() {
                 />
                 <QuickLink
                   name={{
-                    label: quickLinkLabels[systemQuickLink.sonar],
+                    label: quickLinkUiNames[systemQuickLink.sonar],
                     value: systemQuickLink.sonar,
                   }}
                   enabledText="Open the Quality Gates"

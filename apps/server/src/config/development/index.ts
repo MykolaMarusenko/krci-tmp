@@ -7,18 +7,14 @@ import { AppRouter } from "@/trpc/routers/types";
 import FastifyCookie from "@fastify/cookie";
 import FastifyCors from "@fastify/cors";
 import FastifySession from "@fastify/session";
-import FastifyStatic from "@fastify/static";
 import FastifyWebsocket from "@fastify/websocket";
 import {
   fastifyTRPCPlugin,
   FastifyTRPCPluginOptions,
 } from "@trpc/server/adapters/fastify";
 import Fastify, { FastifyInstance, FastifyRequest } from "fastify";
-import { existsSync } from "fs";
 import { IncomingMessage } from "http";
-import path from "path";
 import "../../config";
-import { fromMonorepoRoot } from "@/paths";
 
 export class LocalFastifyServer {
   fastify: FastifyInstance;
@@ -85,6 +81,13 @@ export class LocalFastifyServer {
     // if (!existsSync(path.join(publicPath, "index.html"))) {
     //   throw new Error(`index.html not found in ${publicPath}`);
     // }
+    // // Verify publicPath exists
+    // if (!existsSync(publicPath)) {
+    //   throw new Error(`Static directory not found: ${publicPath}`);
+    // }
+    // if (!existsSync(path.join(publicPath, "index.html"))) {
+    //   throw new Error(`index.html not found in ${publicPath}`);
+    // }
 
     // this.fastify.register(FastifyStatic, {
     //   root: publicPath,
@@ -95,7 +98,24 @@ export class LocalFastifyServer {
     //     res.setHeader("Cache-Control", "public, max-age=0");
     //   },
     // });
+    // this.fastify.register(FastifyStatic, {
+    //   root: publicPath,
+    //   prefix: "/",
+    //   index: "index.html",
+    //   wildcard: false, // Avoid interfering with API routes
+    //   setHeaders: (res) => {
+    //     res.setHeader("Cache-Control", "public, max-age=0");
+    //   },
+    // });
 
+    // // Fallback for SPA routes: Serve index.html for non-API routes
+    // this.fastify.get("/*", (req, reply) => {
+    //   if (!req.url.startsWith(process.env.API_PREFIX!)) {
+    //     reply.sendFile("index.html", publicPath);
+    //   } else {
+    //     reply.status(404).send({ error: "Not Found" });
+    //   }
+    // });
     // // Fallback for SPA routes: Serve index.html for non-API routes
     // this.fastify.get("/*", (req, reply) => {
     //   if (!req.url.startsWith(process.env.API_PREFIX!)) {

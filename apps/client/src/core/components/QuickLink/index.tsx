@@ -1,5 +1,5 @@
 import React from "react";
-import { useDialogContext } from "../../providers/Dialog/hooks";
+import { useDialogOpener } from "../../providers/Dialog/hooks";
 import { ResourceIconLink } from "../ResourceIconLink";
 import { QuickLinkExternalLinkProps } from "./types";
 import { Button, Grid } from "@mui/material";
@@ -19,7 +19,7 @@ export const QuickLink = ({
   size = "small",
   variant = "outlined",
 }: QuickLinkExternalLinkProps) => {
-  const { setDialog } = useDialogContext();
+  const openManageQuickLinkDialog = useDialogOpener(ManageQuickLinkDialog);
 
   const renderDisabledTooltip = React.useCallback(() => {
     return (
@@ -40,7 +40,7 @@ export const QuickLink = ({
               <Button
                 variant="text"
                 onClick={() =>
-                  setDialog(ManageQuickLinkDialog, {
+                  openManageQuickLinkDialog({
                     quickLink,
                     isSystem: Object.hasOwn(systemQuickLink, quickLink?.metadata.name),
                   })
@@ -53,7 +53,7 @@ export const QuickLink = ({
         </Grid>
       </>
     );
-  }, [configurationRoute, name?.label, quickLink, setDialog]);
+  }, [configurationRoute, name?.label, quickLink, openManageQuickLinkDialog]);
 
   return externalLink ? (
     <ResourceIconLink

@@ -1,52 +1,59 @@
-import { Icon } from '@iconify/react';
-import { Grid, useTheme } from '@mui/material';
-import React from 'react';
-import { EmptyList } from '../../../../components/EmptyList';
-import { HorizontalScrollContainer } from '../../../../components/HorizontalScrollContainer';
-import { LoadingWrapper } from '../../../../components/LoadingWrapper';
-import { useDialogContext } from '../../../../providers/Dialog/hooks';
-import { ManageStageDialog } from '../../../../widgets/dialogs/ManageStage';
-import { usePageFilterContext } from '../../hooks/usePageFilterContext';
-import { useDynamicDataContext } from '../../providers/DynamicData/hooks';
-import { EnvironmentStage } from './components/EnvironmentStage';
+import { Grid, useTheme } from "@mui/material";
+import React from "react";
+import { useShallow } from "zustand/react/shallow";
+import { ManageStageDialog } from "@/modules/platform/cdpipelines/dialogs/ManageStage";
+import { Stage } from "./components/Stage";
+import { useDialogOpener } from "@/core/providers/Dialog/hooks";
+import { usePageSharedDataStore } from "../../store";
+import { EmptyList } from "@/core/components/EmptyList";
+import { usePageFilterContext } from "../../hooks/usePageFilterContext";
+import { LoadingWrapper } from "@/core/components/misc/LoadingWrapper";
+import { HorizontalScrollContainer } from "@/core/components/HorizontalScrollContainer";
+import { Table } from "lucide-react";
 
 export const StageList = () => {
   const theme = useTheme();
-  const { CDPipeline, stages, stagesWithApplicationsData } = useDynamicDataContext();
+  const { cdPipelineWatch, stagesWithItsApplicationsWatch } = usePageSharedDataStore(
+    useShallow((state) => ({
+      cdPipelineWatch: state.cdPipelineWatch,
+      stagesWithItsApplicationsWatch: state.stagesWithItsApplicationsWatch,
+    }))
+  );
 
   const { filterFunction } = usePageFilterContext();
 
   const filteredStages = React.useMemo(() => {
-    if (stagesWithApplicationsData.isLoading || !stagesWithApplicationsData.data) {
+    console.log(stagesWithItsApplicationsWatch);
+    if (
+      !stagesWithItsApplicationsWatch.isSuccess ||
+      !stagesWithItsApplicationsWatch.data?.stagesWithItsApplications?.length
+    ) {
       return [];
     }
 
-    return stagesWithApplicationsData.data.filter(filterFunction);
-  }, [stagesWithApplicationsData, filterFunction]);
+    const result = stagesWithItsApplicationsWatch.data.stagesWithItsApplications.filter(filterFunction);
+    return result;
+  }, [stagesWithItsApplicationsWatch, filterFunction]);
 
-  const { setDialog } = useDialogContext();
+  const openManageStageDialog = useDialogOpener(ManageStageDialog);
 
   const renderPageContent = React.useCallback(() => {
     const isLoading =
-      CDPipeline.isLoading || stages.isLoading || stagesWithApplicationsData.isLoading;
+      cdPipelineWatch.query.isLoading ||
+      stagesWithItsApplicationsWatch.isLoading ||
+      !stagesWithItsApplicationsWatch.isSuccess;
 
     if (filteredStages?.length === 0 && !isLoading) {
       return (
         <EmptyList
           missingItemName="Environments"
-          icon={
-            <Icon
-              icon="majesticons:table-plus-line"
-              color="#A2A7B7"
-              width={theme.typography.pxToRem(128)}
-            />
-          }
-          linkText={'by adding a new one here.'}
+          icon={<Table size={theme.typography.pxToRem(128)} />}
+          linkText={"by adding a new one here."}
           beforeLinkText="Take the first step towards managing your Environment"
           handleClick={() => {
-            setDialog(ManageStageDialog, {
-              CDPipelineData: CDPipeline.data!,
-              otherStages: stages.data!,
+            openManageStageDialog({
+              cdPipeline: cdPipelineWatch.query.data!,
+              otherStages: stagesWithItsApplicationsWatch.data?.stages || [],
             });
           }}
         />
@@ -57,10 +64,10 @@ export const StageList = () => {
       <LoadingWrapper isLoading={isLoading}>
         <HorizontalScrollContainer>
           <Grid container spacing={6} wrap="nowrap" sx={{ pb: theme.typography.pxToRem(50) }}>
-            {filteredStages.map((stageWithApplicationsData) => {
+            {filteredStages.map((stageWithApplications) => {
               return (
-                <Grid item xs={6} flexShrink="0" key={stageWithApplicationsData.stage.spec.name}>
-                  <EnvironmentStage stageWithApplicationsData={stageWithApplicationsData} />
+                <Grid item xs={6} flexShrink="0" key={stageWithApplications.stage.spec.name}>
+                  <Stage stageWithApplications={stageWithApplications} />
                 </Grid>
               );
             })}
@@ -69,13 +76,13 @@ export const StageList = () => {
       </LoadingWrapper>
     );
   }, [
-    CDPipeline.data,
-    CDPipeline.isLoading,
+    cdPipelineWatch.query.data,
+    cdPipelineWatch.query.isLoading,
     filteredStages,
-    setDialog,
-    stages.data,
-    stages.isLoading,
-    stagesWithApplicationsData.isLoading,
+    openManageStageDialog,
+    stagesWithItsApplicationsWatch.data,
+    stagesWithItsApplicationsWatch.isLoading,
+    stagesWithItsApplicationsWatch.isSuccess,
     theme.typography,
   ]);
 
